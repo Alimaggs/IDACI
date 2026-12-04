@@ -1,0 +1,3 @@
+# ONS postcode lookup is ~400 MB (over GitHub's 100 MB limit). Re-download it to rebuild the data.
+Source Data/PCD_*.csv
+__pycache__/

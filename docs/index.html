@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDACI postcode lookup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>IDACI postcode lookup</h1>
+      <p class="lede">Upload a spreadsheet of postcodes and download it with the Income Deprivation Affecting Children Index (IDACI 2025) added to each row.</p>
+      <p class="privacy">Your file never leaves your computer. All matching happens in this browser.</p>
+    </header>
+
+    <section class="step" id="step-upload">
+      <h2><span class="num">1</span> Choose a file</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".csv,.xlsx,.xls,.ods">
+        <span class="drop-main">Drop a CSV or Excel file here, or click to browse</span>
+        <span class="drop-sub" id="file-name">The first row should hold column headings.</span>
+      </label>
+    </section>
+
+    <section class="step" id="step-options" hidden>
+      <h2><span class="num">2</span> Check the postcode column</h2>
+      <div class="fields">
+        <label id="sheet-wrap" hidden>Sheet
+          <select id="sheet"></select>
+        </label>
+        <label>Postcode column
+          <select id="column"></select>
+        </label>
+      </div>
+      <p class="hint" id="column-hint"></p>
+      <button type="button" id="run" class="primary">Look up IDACI</button>
+    </section>
+
+    <section class="step" id="step-results" hidden>
+      <h2><span class="num">3</span> Download</h2>
+      <div class="summary" id="summary"></div>
+      <div class="actions">
+        <button type="button" id="dl-xlsx" class="primary">Download Excel (.xlsx)</button>
+        <button type="button" id="dl-csv">Download CSV</button>
+      </div>
+      <h3>Preview <span class="muted" id="preview-note"></span></h3>
+      <div class="table-wrap"><table id="preview"></table></div>
+    </section>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <footer>
+      <h2>About the data</h2>
+      <p><strong>IDACI score</strong> is the proportion of children aged 0–15 living in income-deprived families in the area. <strong>Rank</strong> runs from 1 (most deprived) to 33,755 (least deprived). <strong>Decile</strong> 1 is the most deprived 10% of areas in England.</p>
+      <p>Postcodes are matched to 2021 Lower layer Super Output Areas (LSOAs) using the ONS postcode lookup. IDACI covers England only: postcodes in Wales, Scotland, Northern Ireland, the Channel Islands and the Isle of Man are flagged but have no IDACI values. Terminated (no longer used) postcodes are still matched to the area they belonged to.</p>
+      <p class="muted" id="sources">Sources: English Indices of Deprivation 2025 (MHCLG), ONS Postcode to OA21/LSOA21 lookup. Contains OS data © Crown copyright and database right; Royal Mail data © Royal Mail copyright and database right; National Statistics data © Crown copyright and database right.</p>
+    </footer>
+  </main>
+
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,353 @@
+/* IDACI postcode lookup: everything runs in the browser. */
+(function () {
+  "use strict";
+
+  // Special LSOA codes written by scripts/build_data.py
+  var SPECIAL = {
+    65530: "Postcode has no LSOA (e.g. large user or PO box)",
+    65531: "Channel Islands: not covered by IDACI (England only)",
+    65532: "Isle of Man: not covered by IDACI (England only)",
+    65533: "Wales: not covered by IDACI (England only)",
+    65534: "Scotland: not covered by IDACI (England only)",
+    65535: "Northern Ireland: not covered by IDACI (England only)"
+  };
+  var TERMINATED_BIT = 0x8000;
+  var POSTCODE_RE = /^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$/;
+  var ADDED_HEADERS = [
+    "Postcode (cleaned)",
+    "Match status",
+    "LSOA code (2021)",
+    "LSOA name (2021)",
+    "Local authority (2024)",
+    "IDACI score",
+    "IDACI rank (1 = most deprived)",
+    "IDACI decile (1 = most deprived 10%)"
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { workbook: null, fileName: "", isCsv: false, rows: null, output: null };
+  var lsoaPromise = null;
+  var areaCache = {};
+
+  // ---------- data loading ----------
+  function loadLsoas() {
+    if (!lsoaPromise) {
+      lsoaPromise = fetch("data/lsoa.json").then(function (r) {
+        if (!r.ok) throw new Error("Could not load IDACI data (" + r.status + ")");
+        return r.json();
+      }).then(function (j) { return j.rows; });
+    }
+    return lsoaPromise;
+  }
+
+  function loadArea(area) {
+    if (!areaCache[area]) {
+      areaCache[area] = fetch("data/pc/" + area + ".bin").then(function (r) {
+        if (r.status === 404) return null; // unknown postcode area
+        if (!r.ok) throw new Error("Could not load postcode data for " + area + " (" + r.status + ")");
+        return r.arrayBuffer().then(parseArea);
+      });
+    }
+    return areaCache[area];
+  }
+
+  function parseArea(buf) {
+    var view = new DataView(buf);
+    var bytes = new Uint8Array(buf);
+    var pos = 0;
+    var n = view.getUint16(pos, true); pos += 2;
+    var districts = {};
+    for (var d = 0; d < n; d++) {
+      var len = bytes[pos++];
+      var outward = String.fromCharCode.apply(null, bytes.subarray(pos, pos + len)); pos += len;
+      var count = view.getUint32(pos, true); pos += 4;
+      districts[outward] = { offset: pos, count: count };
+      pos += count * 4;
+    }
+    return { view: view, districts: districts };
+  }
+
+  function inwardIndex(inward) {
+    return (inward.charCodeAt(0) - 48) * 676 + (inward.charCodeAt(1) - 65) * 26 + (inward.charCodeAt(2) - 65);
+  }
+
+  // Binary search within an outward code's sorted entries.
+  function findInArea(area, outward, inward) {
+    var dist = area && area.districts[outward];
+    if (!dist) return null;
+    var target = inwardIndex(inward);
+    var lo = 0, hi = dist.count - 1, v = area.view;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      var key = v.getUint16(dist.offset + mid * 4, true);
+      var k = key & ~TERMINATED_BIT;
+      if (k === target) return { lsoa: v.getUint16(dist.offset + mid * 4 + 2, true), terminated: !!(key & TERMINATED_BIT) };
+      if (k < target) lo = mid + 1; else hi = mid - 1;
+    }
+    return null;
+  }
+
+  // ---------- postcode handling ----------
+  function cleanPostcode(value) {
+    if (value === null || value === undefined) return null;
+    var s = String(value).toUpperCase().replace(/[^A-Z0-9]/g, "");
+    return POSTCODE_RE.test(s) ? s : null;
+  }
+
+  function formatPostcode(clean) { return clean.slice(0, -3) + " " + clean.slice(-3); }
+  function areaOf(clean) { return clean.match(/^[A-Z]+/)[0]; }
+
+  function detectColumn(rows) {
+    var header = rows[0] || [];
+    for (var i = 0; i < header.length; i++) {
+      if (/post\s*code|^pcd|^pc$|zip/i.test(String(header[i] || ""))) return i;
+    }
+    // Fall back to the column with the most valid-looking postcodes.
+    var best = -1, bestCount = 0, sample = rows.slice(1, 301);
+    for (var c = 0; c < header.length; c++) {
+      var count = 0;
+      for (var r = 0; r < sample.length; r++) if (cleanPostcode(sample[r][c])) count++;
+      if (count > bestCount) { best = c; bestCount = count; }
+    }
+    return best;
+  }
+
+  // ---------- UI helpers ----------
+  function setStatus(msg, isError) {
+    var el = $("status");
+    el.textContent = msg || "";
+    el.className = "status" + (isError ? " error" : "");
+  }
+
+  function columnLabel(i) {
+    var s = "";
+    i++;
+    while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+
+  // ---------- file handling ----------
+  function handleFile(file) {
+    if (!file) return;
+    state.fileName = file.name;
+    state.isCsv = /\.csv$/i.test(file.name);
+    $("file-name").textContent = file.name;
+    $("step-results").hidden = true;
+    setStatus("Reading " + file.name + "…");
+    loadLsoas().catch(function () {}); // start loading data in the background
+
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var data = new Uint8Array(e.target.result);
+        state.workbook = XLSX.read(data, { type: "array", cellDates: true, raw: state.isCsv, codepage: 65001 });
+      } catch (err) {
+        setStatus("Sorry, that file couldn't be read. Is it a CSV or Excel file?", true);
+        return;
+      }
+      var names = state.workbook.SheetNames;
+      var sel = $("sheet");
+      sel.innerHTML = "";
+      names.forEach(function (n) { var o = document.createElement("option"); o.value = n; o.textContent = n; sel.appendChild(o); });
+      $("sheet-wrap").hidden = names.length < 2;
+      selectSheet(names[0]);
+      $("step-options").hidden = false;
+      setStatus("");
+    };
+    reader.onerror = function () { setStatus("Sorry, that file couldn't be read.", true); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function selectSheet(name) {
+    var ws = state.workbook.Sheets[name];
+    var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true, blankrows: false });
+    state.sheetName = name;
+    state.rows = rows;
+    var header = rows[0] || [];
+    var sel = $("column");
+    sel.innerHTML = "";
+    header.forEach(function (h, i) {
+      var o = document.createElement("option");
+      o.value = i;
+      o.textContent = columnLabel(i) + ": " + (String(h).trim() || "(no heading)");
+      sel.appendChild(o);
+    });
+    var detected = detectColumn(rows);
+    if (detected >= 0) sel.value = detected;
+    $("column-hint").textContent = rows.length < 2
+      ? "This sheet looks empty."
+      : (rows.length - 1).toLocaleString() + " rows found. " +
+        (detected >= 0 ? "We picked the column that looks like postcodes; change it if that's wrong." : "Pick the column that holds the postcodes.");
+    $("run").disabled = rows.length < 2 || header.length === 0;
+  }
+
+  // ---------- lookup ----------
+  function run() {
+    var col = parseInt($("column").value, 10);
+    var rows = state.rows;
+    $("run").disabled = true;
+    setStatus("Loading postcode data…");
+
+    var cleaned = [];
+    var areas = {};
+    for (var r = 1; r < rows.length; r++) {
+      var c = cleanPostcode(rows[r][col]);
+      cleaned[r] = c;
+      if (c) areas[areaOf(c)] = true;
+    }
+
+    var areaNames = Object.keys(areas);
+    Promise.all([loadLsoas()].concat(areaNames.map(loadArea))).then(function (res) {
+      var lsoas = res[0];
+      var loaded = {};
+      areaNames.forEach(function (a, i) { loaded[a] = res[i + 1]; });
+
+      var counts = { matched: 0, terminated: 0, outside: 0, notFound: 0, invalid: 0, blank: 0 };
+      var out = [rows[0].concat(ADDED_HEADERS)];
+      var width = rows[0].length;
+
+      for (var r = 1; r < rows.length; r++) {
+        var row = rows[r].slice();
+        while (row.length < width) row.push("");
+        var raw = rows[r][col];
+        var c = cleaned[r];
+        var added;
+        if (raw === "" || raw === null || raw === undefined || String(raw).trim() === "") {
+          counts.blank++;
+          added = ["", "No postcode", "", "", "", "", "", ""];
+        } else if (!c) {
+          counts.invalid++;
+          added = ["", "Not a valid postcode", "", "", "", "", "", ""];
+        } else {
+          var hit = findInArea(loaded[areaOf(c)], c.slice(0, -3), c.slice(-3));
+          var pretty = formatPostcode(c);
+          if (!hit) {
+            counts.notFound++;
+            added = [pretty, "Postcode not found", "", "", "", "", "", ""];
+          } else if (SPECIAL[hit.lsoa]) {
+            counts.outside++;
+            added = [pretty, SPECIAL[hit.lsoa], "", "", "", "", "", ""];
+          } else {
+            var l = lsoas[hit.lsoa];
+            counts.matched++;
+            if (hit.terminated) counts.terminated++;
+            added = [pretty, hit.terminated ? "Matched (postcode no longer in use)" : "Matched", l[0], l[1], l[2], l[3], l[4], l[5]];
+          }
+        }
+        out.push(row.concat(added));
+      }
+
+      state.output = out;
+      state.addedFrom = width;
+      showResults(counts, rows.length - 1);
+      setStatus("");
+    }).catch(function (err) {
+      setStatus(err.message + ". If you opened this page straight from your computer, it needs to be served from a web server (see README).", true);
+    }).then(function () { $("run").disabled = false; });
+  }
+
+  function showResults(counts, total) {
+    var stats = [
+      ["ok", counts.matched, "matched"],
+      ["warn", counts.outside, "outside England"],
+      ["bad", counts.notFound + counts.invalid, "not found or invalid"],
+      ["", counts.blank, "blank"]
+    ];
+    var s = $("summary");
+    s.innerHTML = "";
+    stats.forEach(function (st) {
+      if (st[0] === "" && !st[1]) return;
+      var d = document.createElement("div");
+      d.className = "stat " + st[0];
+      d.innerHTML = "<b></b><span></span>";
+      d.querySelector("b").textContent = st[1].toLocaleString();
+      d.querySelector("span").textContent = st[2];
+      s.appendChild(d);
+    });
+    if (counts.terminated) {
+      var t = document.createElement("p");
+      t.className = "hint";
+      t.style.gridColumn = "1 / -1";
+      t.textContent = counts.terminated.toLocaleString() + " matched postcode" + (counts.terminated === 1 ? " is" : "s are") + " no longer in use; they were matched to the area they used to belong to.";
+      s.appendChild(t);
+    }
+    renderPreview();
+    $("step-results").hidden = false;
+    $("step-results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderPreview() {
+    var out = state.output, table = $("preview"), limit = 25;
+    table.innerHTML = "";
+    var thead = document.createElement("thead"), tr = document.createElement("tr");
+    out[0].forEach(function (h, i) {
+      var th = document.createElement("th");
+      th.textContent = h;
+      if (i >= state.addedFrom) th.className = "added";
+      tr.appendChild(th);
+    });
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    out.slice(1, limit + 1).forEach(function (row) {
+      var tr = document.createElement("tr");
+      row.forEach(function (v) {
+        var td = document.createElement("td");
+        if (v instanceof Date) v = v.toLocaleDateString();
+        if (typeof v === "number") td.className = "num";
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    $("preview-note").textContent = out.length - 1 > limit ? "(first " + limit + " of " + (out.length - 1).toLocaleString() + " rows)" : "";
+  }
+
+  // ---------- download ----------
+  function baseName() { return state.fileName.replace(/\.[^.]+$/, "") + " - IDACI"; }
+
+  function downloadXlsx() {
+    var wb = XLSX.utils.book_new();
+    var ws = XLSX.utils.aoa_to_sheet(state.output, { cellDates: true });
+    ws["!cols"] = state.output[0].map(function (h, i) { return { wch: i >= state.addedFrom ? Math.max(14, String(h).length + 2) : 14 }; });
+    ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: state.output.length - 1, c: state.output[0].length - 1 } }) };
+    // Format the score as 0.000
+    var scoreCol = state.addedFrom + 5;
+    for (var r = 1; r < state.output.length; r++) {
+      var cell = ws[XLSX.utils.encode_cell({ r: r, c: scoreCol })];
+      if (cell && cell.t === "n") cell.z = "0.000";
+    }
+    XLSX.utils.book_append_sheet(wb, ws, (state.sheetName || "Sheet1").slice(0, 31));
+    XLSX.writeFile(wb, baseName() + ".xlsx", { compression: true });
+  }
+
+  function downloadCsv() {
+    var ws = XLSX.utils.aoa_to_sheet(state.output, { cellDates: true });
+    var csv = XLSX.utils.sheet_to_csv(ws, { blankrows: false });
+    var blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = baseName() + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- wiring ----------
+  $("file").addEventListener("change", function (e) { handleFile(e.target.files[0]); });
+  $("sheet").addEventListener("change", function (e) { selectSheet(e.target.value); $("step-results").hidden = true; });
+  $("column").addEventListener("change", function () { $("step-results").hidden = true; });
+  $("run").addEventListener("click", run);
+  $("dl-xlsx").addEventListener("click", downloadXlsx);
+  $("dl-csv").addEventListener("click", downloadCsv);
+
+  var drop = $("drop");
+  ["dragenter", "dragover"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
+  });
+  drop.addEventListener("drop", function (e) { handleFile(e.dataTransfer.files[0]); });
+})();

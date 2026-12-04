@@ -255,6 +255,91 @@
     }).then(function () { $("run").disabled = false; });
   }
 
+  // ---------- single postcode ----------
+  function quickLookup(e) {
+    e.preventDefault();
+    var box = $("quick-result");
+    var raw = $("quick-input").value;
+    var c = cleanPostcode(raw);
+    box.hidden = false;
+    box.innerHTML = "";
+    var msg = function (text, cls) {
+      var p = document.createElement("p");
+      p.className = "msg " + (cls || "");
+      p.textContent = text;
+      box.appendChild(p);
+    };
+    if (!c) { msg(raw.trim() ? "That doesn't look like a UK postcode. Check it and try again." : "Type a postcode first.", "bad"); return; }
+
+    $("quick-go").disabled = true;
+    msg("Looking up " + formatPostcode(c) + "…");
+    Promise.all([loadLsoas(), loadArea(areaOf(c))]).then(function (res) {
+      box.innerHTML = "";
+      var pretty = formatPostcode(c);
+      var hit = findInArea(res[1], c.slice(0, -3), c.slice(-3));
+      if (!hit) { msg(pretty + " wasn't found. It may be mistyped, or too new to be listed.", "bad"); return; }
+      if (SPECIAL[hit.lsoa]) { msg(pretty + ": " + SPECIAL[hit.lsoa], "warn"); return; }
+      var l = res[0][hit.lsoa];
+      showQuick(pretty, l, hit);
+    }).catch(function (err) {
+      box.innerHTML = "";
+      msg(err.message, "bad");
+    }).then(function () { $("quick-go").disabled = false; });
+  }
+
+  function showQuick(pretty, l, hit) {
+    var box = $("quick-result");
+    var where = document.createElement("p");
+    where.className = "where";
+    where.innerHTML = "<span></span> is in <b></b>, <span></span> (<span></span>).";
+    var spans = where.querySelectorAll("span");
+    spans[0].textContent = pretty;
+    where.querySelector("b").textContent = l[1];
+    spans[1].textContent = l[2];
+    spans[2].textContent = l[0];
+    box.appendChild(where);
+
+    var stats = document.createElement("div");
+    stats.className = "summary";
+    [
+      [(l[3] * 100).toFixed(1) + "%", "of children are in income-deprived families (IDACI score " + l[3].toFixed(3) + ")"],
+      [l[4].toLocaleString(), "IDACI rank out of 33,755 (1 = most deprived)"],
+      [String(l[5]), "IDACI decile (1 = most deprived 10%)"]
+    ].forEach(function (s) {
+      var d = document.createElement("div");
+      d.className = "stat";
+      d.innerHTML = "<b></b><span></span>";
+      d.querySelector("b").textContent = s[0];
+      d.querySelector("span").textContent = s[1];
+      stats.appendChild(d);
+    });
+    box.appendChild(stats);
+
+    var bar = document.createElement("div");
+    bar.className = "decile-bar";
+    bar.setAttribute("aria-hidden", "true");
+    for (var i = 1; i <= 10; i++) {
+      var seg = document.createElement("span");
+      seg.textContent = i;
+      if (i === l[5]) seg.className = "on";
+      bar.appendChild(seg);
+    }
+    box.appendChild(bar);
+    var ends = document.createElement("div");
+    ends.className = "decile-ends";
+    ends.innerHTML = "<span>← More deprived</span><span>Less deprived →</span>";
+    box.appendChild(ends);
+
+    if (hit.fallback || hit.terminated) {
+      var n = document.createElement("p");
+      n.className = "note";
+      n.textContent = hit.fallback
+        ? "This postcode is too new for the GOV.UK explorer, so it was matched using newer ONS postcode data."
+        : "This postcode is no longer in use. It was matched to the area it used to belong to.";
+      box.appendChild(n);
+    }
+  }
+
   function showResults(counts, total) {
     var stats = [
       ["ok", counts.matched, "matched"],
@@ -357,6 +442,7 @@
   $("sheet").addEventListener("change", function (e) { selectSheet(e.target.value); $("step-results").hidden = true; });
   $("column").addEventListener("change", function () { $("step-results").hidden = true; });
   $("run").addEventListener("click", run);
+  $("quick-form").addEventListener("submit", quickLookup);
   $("dl-xlsx").addEventListener("click", downloadXlsx);
   $("dl-csv").addEventListener("click", downloadCsv);
 

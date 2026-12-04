@@ -1,16 +1,19 @@
 {
   "iod_source": "File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv",
-  "postcode_source": "PCD_OA21_LSOA21_MSOA21_LAD_AUG25_UK_LU.csv",
+  "govuk_postcode_source": "Indices_of_Deprivation-2025-data_download-file-postcode_join copy.csv",
+  "ons_postcode_source": "PCD_OA21_LSOA21_MSOA21_LAD_AUG25_UK_LU.csv",
   "lsoa_count": 33755,
   "area_files": 126,
   "postcode_bytes": 10897875,
   "stats": {
-    "other_S": 229815,
     "terminated": 911884,
+    "other_S": 229815,
     "other_none": 10966,
-    "england": 2262475,
+    "england_govuk": 2260065,
+    "england_ons_fallback": 2411,
+    "govuk_differs_from_ons": 2129,
     "other_N": 60235,
-    "other_W": 141105,
+    "other_W": 141104,
     "other_L": 7050,
     "other_M": 6097
   }

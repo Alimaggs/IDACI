@@ -1,33 +1,37 @@
+/* Bristol & Beyond Stronger Practice Hub colours, taken from the logo.
+   Light only: the logo's black lettering needs a light background. */
 :root {
-  --bg: #f7f7f5;
+  --navy: #224c7f;
+  --raspberry: #c2133c;
+  --gold: #eaa53e;
+  --bg: #fbf8f3;
   --card: #ffffff;
   --text: #1d1d1b;
-  --muted: #5f5f5a;
-  --line: #deded8;
-  --accent: #1f5f8b;
+  --muted: #5c5c57;
+  --line: #e4ded4;
+  --accent: var(--navy);
   --accent-text: #ffffff;
   --ok: #2f6f3e;
   --warn: #8a5a00;
-  --bad: #a3322a;
+  --bad: #a3122f;
+  --heading: Bahnschrift, "DIN Alternate", "DIN Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161615;
-    --card: #20201e;
-    --text: #ececea;
-    --muted: #a3a39d;
-    --line: #3a3a36;
-    --accent: #6aa9d8;
-    --accent-text: #0d1b26;
-    --ok: #7cc28a;
-    --warn: #e0b04a;
-    --bad: #ef8a80;
-  }
+h1, h2, h3, .num, .stat b { font-family: var(--heading); }
+h1 { color: var(--navy); }
+header { border-bottom: 4px solid var(--gold); margin-bottom: 2rem; padding-bottom: .25rem; }
+.brand-logo { display: block; width: 180px; height: auto; margin: 0 0 1.25rem; }
+
+.credit {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line);
 }
+.credit img { width: 150px; height: auto; }
+.credit p { margin: 0; color: var(--muted); }
 
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; }
@@ -37,14 +41,14 @@ h1 { font-size: 1.9rem; margin: 0 0 .5rem; letter-spacing: -0.01em; }
 h2 { font-size: 1.15rem; margin: 0 0 1rem; display: flex; align-items: center; gap: .6rem; }
 h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
 .lede { font-size: 1.05rem; margin: 0 0 .4rem; }
-.privacy { color: var(--ok); font-weight: 600; margin: 0 0 2rem; }
+.privacy { color: var(--ok); font-weight: 600; margin: 0 0 1.25rem; }
 .muted { color: var(--muted); font-weight: 400; }
 .hint { color: var(--muted); margin: .5rem 0 1rem; font-size: .95rem; }
 
 .num {
   display: inline-grid; place-items: center;
   width: 1.7rem; height: 1.7rem; border-radius: 50%;
-  background: var(--accent); color: var(--accent-text); font-size: .9rem;
+  background: var(--raspberry); color: #ffffff; font-size: .9rem;
 }
 
 .step {

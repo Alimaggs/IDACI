@@ -12,6 +12,8 @@
     65535: "Northern Ireland: not covered by IDACI (England only)"
   };
   var TERMINATED_BIT = 0x8000;
+  var FALLBACK_BIT = 0x4000; // postcode not in the GOV.UK file; LSOA from newer ONS data
+  var INWARD_MASK = 0x1FFF;
   var POSTCODE_RE = /^[A-Z]{1,2}[0-9][A-Z0-9]?[0-9][A-Z]{2}$/;
   var ADDED_HEADERS = [
     "Postcode (cleaned)",
@@ -80,8 +82,12 @@
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
       var key = v.getUint16(dist.offset + mid * 4, true);
-      var k = key & ~TERMINATED_BIT;
-      if (k === target) return { lsoa: v.getUint16(dist.offset + mid * 4 + 2, true), terminated: !!(key & TERMINATED_BIT) };
+      var k = key & INWARD_MASK;
+      if (k === target) return {
+        lsoa: v.getUint16(dist.offset + mid * 4 + 2, true),
+        terminated: !!(key & TERMINATED_BIT),
+        fallback: !!(key & FALLBACK_BIT)
+      };
       if (k < target) lo = mid + 1; else hi = mid - 1;
     }
     return null;
@@ -202,7 +208,7 @@
       var loaded = {};
       areaNames.forEach(function (a, i) { loaded[a] = res[i + 1]; });
 
-      var counts = { matched: 0, terminated: 0, outside: 0, notFound: 0, invalid: 0, blank: 0 };
+      var counts = { matched: 0, terminated: 0, fallback: 0, outside: 0, notFound: 0, invalid: 0, blank: 0 };
       var out = [rows[0].concat(ADDED_HEADERS)];
       var width = rows[0].length;
 
@@ -231,7 +237,10 @@
             var l = lsoas[hit.lsoa];
             counts.matched++;
             if (hit.terminated) counts.terminated++;
-            added = [pretty, hit.terminated ? "Matched (postcode no longer in use)" : "Matched", l[0], l[1], l[2], l[3], l[4], l[5]];
+            if (hit.fallback) counts.fallback++;
+            var status = hit.fallback ? "Matched (new postcode, not yet on the GOV.UK explorer)"
+              : hit.terminated ? "Matched (postcode no longer in use)" : "Matched";
+            added = [pretty, status, l[0], l[1], l[2], l[3], l[4], l[5]];
           }
         }
         out.push(row.concat(added));
@@ -268,8 +277,17 @@
       var t = document.createElement("p");
       t.className = "hint";
       t.style.gridColumn = "1 / -1";
-      t.textContent = counts.terminated.toLocaleString() + " matched postcode" + (counts.terminated === 1 ? " is" : "s are") + " no longer in use; they were matched to the area they used to belong to.";
+      t.textContent = counts.terminated.toLocaleString() + " matched postcode" + (counts.terminated === 1
+        ? " is no longer in use; it was matched to the area it used to belong to."
+        : "s are no longer in use; they were matched to the area they used to belong to.");
       s.appendChild(t);
+    }
+    if (counts.fallback) {
+      var nf = document.createElement("p");
+      nf.className = "hint";
+      nf.style.gridColumn = "1 / -1";
+      nf.textContent = counts.fallback.toLocaleString() + " postcode" + (counts.fallback === 1 ? " is" : "s are") + " too new for the GOV.UK explorer; we matched " + (counts.fallback === 1 ? "it" : "them") + " using newer ONS postcode data.";
+      s.appendChild(nf);
     }
     renderPreview();
     $("step-results").hidden = false;

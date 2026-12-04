@@ -1,3 +1,4 @@
-# ONS postcode lookup is ~400 MB (over GitHub's 100 MB limit). Re-download it to rebuild the data.
+# Postcode files are ~400 MB each (over GitHub's 100 MB limit). Re-download them to rebuild the data.
 Source Data/PCD_*.csv
+Source Data/Indices_of_Deprivation-2025-data_download-file-postcode_join*.csv
 __pycache__/

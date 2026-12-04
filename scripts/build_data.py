@@ -2,7 +2,12 @@
 
 Reads from "Source Data/":
   - File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv
+  - Indices_of_Deprivation-2025-data_download-file-postcode_join*.csv
+      GOV.UK Local Deprivation Explorer postcode file. This decides which LSOA an
+      English postcode is in, so results match deprivation.communities.gov.uk.
   - PCD_OA21_LSOA21_MSOA21_LAD_*_UK_LU.csv  (ONS postcode -> LSOA 2021 lookup)
+      Used for postcodes outside England, for the terminated flag, and as a
+      fallback for English postcodes too new to be in the GOV.UK file.
 
 Writes to "docs/data/":
   - lsoa.json          IDACI score/rank/decile for every English LSOA
@@ -15,7 +20,9 @@ Binary format of pc/<AREA>.bin (little-endian):
     uint8  outward_len, outward ASCII bytes
     uint32 entry_count
     entry_count x (uint16 inward, uint16 lsoa)
-  inward = digit*676 + (letter1-'A')*26 + (letter2-'A'); bit 15 set if the postcode is terminated.
+  inward = digit*676 + (letter1-'A')*26 + (letter2-'A')  (max 6759, so bits 13-15 are free)
+           bit 15 set if the postcode is terminated (ONS),
+           bit 14 set if the LSOA came from the ONS fallback (postcode not in the GOV.UK file).
   lsoa   = index into lsoa.json rows, or one of the special codes below.
 
 Usage:  python scripts/build_data.py
@@ -44,6 +51,8 @@ SPECIAL = {
     "N": 65535,  # Northern Ireland
 }
 TERMINATED_BIT = 0x8000
+FALLBACK_BIT = 0x4000
+FLAG_BITS = TERMINATED_BIT | FALLBACK_BIT
 
 IDACI_SCORE = "Income Deprivation Affecting Children Index (IDACI) Score (rate)"
 IDACI_RANK = "Income Deprivation Affecting Children Index (IDACI) Rank (where 1 is most deprived)"
@@ -79,36 +88,77 @@ def build_lsoas(path):
     return rows
 
 
-def build_postcodes(path, lsoa_index):
-    # area -> outward -> list of (inward, lsoa)
-    areas = defaultdict(lambda: defaultdict(list))
+def read_govuk_postcodes(path, lsoas, lsoa_index):
+    """Postcode (no spaces) -> LSOA code, from the GOV.UK postcode file."""
+    lookup = {}
+    rank_col = "LSOA containing postcode - Income Deprivation Affecting Children Index (IDACI) Rank (where 1 is most deprived)"
+    rank_mismatch = 0
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            pc = r["Postcode"].replace(" ", "").upper()
+            lsoa = r["LSOA code (2021)"]
+            lookup[pc] = lsoa
+            idx = lsoa_index.get(lsoa)
+            if idx is not None and r.get(rank_col) and int(r[rank_col]) != lsoas[idx][4]:
+                rank_mismatch += 1
+    if rank_mismatch:
+        print(f"WARNING: {rank_mismatch} GOV.UK rows have an IDACI rank that differs from File 7", file=sys.stderr)
+    return lookup
+
+
+def build_postcodes(ons_path, govuk, lsoa_index):
+    # area -> outward -> {inward_key: (flags, lsoa)}
+    areas = defaultdict(lambda: defaultdict(dict))
     stats = defaultdict(int)
     missing_lsoas = set()
-    with open(path, encoding="utf-8", errors="replace", newline="") as f:
+
+    def lsoa_idx(code):
+        idx = lsoa_index.get(code)
+        if idx is None:
+            missing_lsoas.add(code)
+            return SPECIAL[""]
+        return idx
+
+    def add(pc, flags, idx):
+        outward, inward = pc[:-3], pc[-3:]
+        area = re.match(r"^[A-Z]+", outward).group(0)
+        areas[area][outward][inward_index(inward)] = (flags, idx)
+
+    seen = set()
+    with open(ons_path, encoding="utf-8", errors="replace", newline="") as f:
         for r in csv.DictReader(f):
             pc = r["pcds"].replace(" ", "").upper()
-            outward, inward = pc[:-3], pc[-3:]
-            if not outward or not INWARD_RE.match(inward):
+            if len(pc) < 5 or not INWARD_RE.match(pc[-3:]):
                 stats["skipped_bad_format"] += 1
                 continue
-            lsoa = r["lsoa21cd"]
-            if lsoa.startswith("E"):
-                idx = lsoa_index.get(lsoa)
-                if idx is None:
-                    missing_lsoas.add(lsoa)
-                    idx = SPECIAL[""]
-                stats["england"] += 1
+            seen.add(pc)
+            flags = TERMINATED_BIT if r["doterm"].strip() else 0
+            if flags:
+                stats["terminated"] += 1
+            if pc in govuk:
+                gov = govuk[pc]
+                idx = lsoa_idx(gov) if gov.startswith("E") else SPECIAL[""]
+                stats["england_govuk"] += 1
+                if gov != r["lsoa21cd"]:
+                    stats["govuk_differs_from_ons"] += 1
+            elif r["lsoa21cd"].startswith("E"):
+                idx = lsoa_idx(r["lsoa21cd"])
+                flags |= FALLBACK_BIT
+                stats["england_ons_fallback"] += 1
             else:
+                lsoa = r["lsoa21cd"]
                 idx = SPECIAL.get(lsoa[:1], SPECIAL[""])
                 stats["other_" + (lsoa[:1] or "none")] += 1
-            key = inward_index(inward)
-            if r["doterm"].strip():
-                key |= TERMINATED_BIT
-                stats["terminated"] += 1
-            area = re.match(r"^[A-Z]+", outward).group(0)
-            areas[area][outward].append((key, idx))
+            add(pc, flags, idx)
+
+    # GOV.UK postcodes the ONS file doesn't have.
+    for pc, lsoa in govuk.items():
+        if pc not in seen and INWARD_RE.match(pc[-3:]):
+            add(pc, 0, lsoa_idx(lsoa))
+            stats["england_govuk_only"] += 1
+
     if missing_lsoas:
-        print(f"WARNING: {len(missing_lsoas)} English LSOAs in the lookup are not in File 7", file=sys.stderr)
+        print(f"WARNING: {len(missing_lsoas)} English LSOAs in the lookups are not in File 7", file=sys.stderr)
     return areas, dict(stats)
 
 
@@ -121,11 +171,11 @@ def write_areas(areas):
     for area, districts in sorted(areas.items()):
         buf = bytearray(struct.pack("<H", len(districts)))
         for outward, entries in sorted(districts.items()):
-            entries.sort(key=lambda e: e[0] & ~TERMINATED_BIT)
             ob = outward.encode("ascii")
             buf += struct.pack("<B", len(ob)) + ob + struct.pack("<I", len(entries))
-            for key, idx in entries:
-                buf += struct.pack("<HH", key, idx)
+            for key in sorted(entries):
+                flags, idx = entries[key]
+                buf += struct.pack("<HH", key | flags, idx)
         with open(os.path.join(pc_dir, f"{area}.bin"), "wb") as f:
             f.write(buf)
         total_bytes += len(buf)
@@ -134,6 +184,7 @@ def write_areas(areas):
 
 def main():
     file7 = find_one("File_7_IoD2025*.csv")
+    govuk_file = find_one("Indices_of_Deprivation-2025-data_download-file-postcode_join*.csv")
     lookup = find_one("PCD_OA21_LSOA21_*.csv")
     os.makedirs(OUT, exist_ok=True)
 
@@ -146,13 +197,16 @@ def main():
             "rows": lsoas,
         }, f, ensure_ascii=False, separators=(",", ":"))
 
+    print("Reading", os.path.basename(govuk_file))
+    govuk = read_govuk_postcodes(govuk_file, lsoas, lsoa_index)
     print("Reading", os.path.basename(lookup), "(this takes a minute)")
-    areas, stats = build_postcodes(lookup, lsoa_index)
+    areas, stats = build_postcodes(lookup, govuk, lsoa_index)
     size = write_areas(areas)
 
     meta = {
         "iod_source": os.path.basename(file7),
-        "postcode_source": os.path.basename(lookup),
+        "govuk_postcode_source": os.path.basename(govuk_file),
+        "ons_postcode_source": os.path.basename(lookup),
         "lsoa_count": len(lsoas),
         "area_files": len(areas),
         "postcode_bytes": size,

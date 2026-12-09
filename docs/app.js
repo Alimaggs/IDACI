@@ -23,8 +23,24 @@
     "Local authority (2024)",
     "IDACI score",
     "IDACI rank (1 = most deprived)",
-    "IDACI decile (1 = most deprived 10%)"
+    "IDACI decile (1 = most deprived 10%)",
+    "Compared with England (GOV.UK wording)"
   ];
+  var LSOA_COUNT = 33755;
+
+  // The sentence the GOV.UK Local Deprivation Explorer shows for a rank, e.g.
+  // "Less deprived than 72% of neighbourhoods". Areas in the more deprived half
+  // are described by how many are less deprived, and vice versa. GOV.UK rounds
+  // to the nearest whole number but never shows 100% (it caps at 99%).
+  function govukWording(rank) {
+    var pct = function (x) { return Math.min(99, Math.round(x / LSOA_COUNT * 100)); };
+    if (rank <= LSOA_COUNT / 2) {
+      return "More deprived than " + pct(LSOA_COUNT - rank) + "% of neighbourhoods";
+    }
+    return "Less deprived than " + pct(rank - 1) + "% of neighbourhoods";
+  }
+
+  function blanks(pretty, status) { return [pretty, status, "", "", "", "", "", "", ""]; }
 
   var $ = function (id) { return document.getElementById(id); };
   var state = { workbook: null, fileName: "", isCsv: false, rows: null, output: null };
@@ -220,19 +236,19 @@
         var added;
         if (raw === "" || raw === null || raw === undefined || String(raw).trim() === "") {
           counts.blank++;
-          added = ["", "No postcode", "", "", "", "", "", ""];
+          added = blanks("", "No postcode");
         } else if (!c) {
           counts.invalid++;
-          added = ["", "Not a valid postcode", "", "", "", "", "", ""];
+          added = blanks("", "Not a valid postcode");
         } else {
           var hit = findInArea(loaded[areaOf(c)], c.slice(0, -3), c.slice(-3));
           var pretty = formatPostcode(c);
           if (!hit) {
             counts.notFound++;
-            added = [pretty, "Postcode not found", "", "", "", "", "", ""];
+            added = blanks(pretty, "Postcode not found");
           } else if (SPECIAL[hit.lsoa]) {
             counts.outside++;
-            added = [pretty, SPECIAL[hit.lsoa], "", "", "", "", "", ""];
+            added = blanks(pretty, SPECIAL[hit.lsoa]);
           } else {
             var l = lsoas[hit.lsoa];
             counts.matched++;
@@ -240,7 +256,7 @@
             if (hit.fallback) counts.fallback++;
             var status = hit.fallback ? "Matched (new postcode, not yet on the GOV.UK explorer)"
               : hit.terminated ? "Matched (postcode no longer in use)" : "Matched";
-            added = [pretty, status, l[0], l[1], l[2], l[3], l[4], l[5]];
+            added = [pretty, status, l[0], l[1], l[2], l[3], l[4], l[5], govukWording(l[4])];
           }
         }
         out.push(row.concat(added));
@@ -314,6 +330,14 @@
       stats.appendChild(d);
     });
     box.appendChild(stats);
+
+    var compare = document.createElement("p");
+    compare.className = "govuk-compare";
+    compare.innerHTML = "<b></b> in England<span></span>";
+    compare.querySelector("b").textContent = govukWording(l[4]);
+    compare.querySelector("span").textContent =
+      "The same wording GOV.UK shows on the “Children (0–15)” bar, so you can check it against the Local Deprivation Explorer.";
+    box.appendChild(compare);
 
     var bar = document.createElement("div");
     bar.className = "decile-bar";

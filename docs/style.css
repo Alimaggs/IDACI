@@ -52,6 +52,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 svg { fill: currentColor; flex: none; }
 u { text-underline-offset: 2px; }
@@ -190,6 +191,14 @@ input[type="text"]:focus, select:focus { outline: none; }
 .msg.bad::before { background: var(--danger); }
 .msg.warn { background: var(--warning-bg); border-color: #f6e0bf; color: var(--warning); }
 .msg.warn::before { background: var(--amber); }
+
+.govuk-compare {
+  margin: 16px 0 0; padding: 10px 12px;
+  background: #f2f8fb; border-left: 4px solid var(--navy); border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: 16px; line-height: 22px;
+}
+.govuk-compare b { color: var(--navy-900); }
+.govuk-compare span { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-2); }
 
 /* Decile scale: SPH palette from most deprived (wine) to least deprived (navy) */
 .decile-bar {

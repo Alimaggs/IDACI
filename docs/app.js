@@ -365,15 +365,6 @@
     compare.querySelector("b").textContent = govukWording(l[4]);
     box.appendChild(compare);
 
-    var then = idaci2019Line(l[6], hit.newerThan2019);
-    if (then) {
-      var p2019 = document.createElement("p");
-      p2019.className = "then-2019";
-      p2019.innerHTML = "<b>2019:</b> <span></span>";
-      p2019.querySelector("span").textContent = then;
-      box.appendChild(p2019);
-    }
-
     var bar = document.createElement("div");
     bar.className = "decile-bar";
     bar.setAttribute("aria-hidden", "true");
@@ -388,6 +379,15 @@
     ends.className = "decile-ends";
     ends.innerHTML = "<span>← More deprived</span><span>Less deprived →</span>";
     box.appendChild(ends);
+
+    var then = idaci2019Line(l[6], hit.newerThan2019);
+    if (then) {
+      var p2019 = document.createElement("p");
+      p2019.className = "then-2019";
+      p2019.innerHTML = "<b>2019:</b> <span></span>";
+      p2019.querySelector("span").textContent = then;
+      box.appendChild(p2019);
+    }
 
     var link = document.createElement("p");
     link.className = "govuk-link";

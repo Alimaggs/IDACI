@@ -330,5 +330,5 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 
 /* Previous edition (IoD2019) line in the single-postcode result */
-.then-2019 { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
+.then-2019 { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
 .then-2019 b { color: var(--text); }

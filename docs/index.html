@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IDACI postcode lookup</title>
   <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="hero">
     <div class="hero-inner">
       <img class="brand-logo" src="assets/bb-sph-logo.png" width="797" height="557" alt="Bristol &amp; Beyond Stronger Practice Hub">
       <h1>IDACI postcode lookup</h1>
-      <p class="lede">Find the Income Deprivation Affecting Children Index (IDACI 2025) for a postcode, or add it to every row of a spreadsheet. Results match the government’s <a href="https://deprivation.communities.gov.uk/" target="_blank" rel="noopener">Local Deprivation Explorer</a>.</p>
+      <p class="lede">Find the Income Deprivation Affecting Children Index (IDACI 2025) for any postcode in England. Results match the government’s <a href="https://deprivation.communities.gov.uk/" target="_blank" rel="noopener">Local Deprivation Explorer</a>.</p>
       <p class="badge">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 3.5 4.5v4.8c0 4 2.7 7.4 6.5 8.7 3.8-1.3 6.5-4.7 6.5-8.7V4.5L10 2Zm-1 11.2-3-3 1.1-1.1L9 11l4-4 1.1 1.1-5.1 5.1Z"/></svg>
         Private: your postcodes and files never leave this browser
@@ -34,9 +34,17 @@
       <div id="quick-result" class="quick-result" aria-live="polite" hidden></div>
     </section>
 
-    <div class="divider"><span>or check a whole spreadsheet</span></div>
+    <div class="divider"><span>Checking a whole spreadsheet</span></div>
 
-    <section class="card step" id="step-upload">
+    <!-- Spreadsheet upload is switched off for now. To bring it back, delete this
+         "coming soon" card and remove "hidden" from #step-upload below. -->
+    <section class="card coming-soon" id="coming-soon">
+      <span class="soon-tag">Coming soon</span>
+      <h2>Upload a spreadsheet of postcodes</h2>
+      <p>I’m currently working on the ability to upload a spreadsheet of postcodes and download it with the IDACI results added to every row. For now, please look up postcodes one at a time above.</p>
+    </section>
+
+    <section class="card step" id="step-upload" hidden>
       <h2><span class="num">1</span> Choose a file</h2>
       <label class="drop" id="drop">
         <input type="file" id="file" accept=".csv,.xlsx,.xls,.ods">

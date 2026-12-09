@@ -318,3 +318,13 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .govuk-link { margin: 16px 0 0; font-size: 14px; line-height: 20px; }
 .govuk-link a { color: var(--navy); font-weight: 600; text-underline-offset: 2px; }
 .govuk-link a::after { content: " \2197"; }
+
+/* Placeholder while spreadsheet upload is switched off */
+.coming-soon { border: 1px dashed var(--blue-500); background: #f7fbfd; }
+.coming-soon h2 { margin-top: 8px; }
+.coming-soon p { margin: 0; color: var(--text-2); }
+.soon-tag {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  background: var(--amber); color: #3a2400;
+  font-size: 12px; line-height: 20px; font-weight: 600; letter-spacing: .02em;
+}

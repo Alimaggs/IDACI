@@ -27,6 +27,10 @@
     "Compared with England (GOV.UK wording)"
   ];
   var LSOA_COUNT = 33755;
+  var LSOA_COUNT_2019 = 32844;
+  var NEWER_THAN_2019_BIT = 0x2000; // postcode introduced after the IoD2019 data
+  // Bump when docs/data is rebuilt so browsers fetch the new files.
+  var DATA_VERSION = "2";
 
   // The sentence the GOV.UK Local Deprivation Explorer shows for a rank, e.g.
   // "Less deprived than 72% of neighbourhoods". Areas in the more deprived half
@@ -40,6 +44,29 @@
     return "Less deprived than " + pct(rank - 1) + "% of neighbourhoods";
   }
 
+  // The single-postcode "2019" line. ranks is the IDACI 2019 rank of the 2011
+  // neighbourhood this area came from, or a list when it was formed from
+  // several. The 2019 decile follows from the rank (checked in build_data.py).
+  function idaci2019Line(ranks, newerPostcode) {
+    if (ranks === undefined || (Array.isArray(ranks) && !ranks.length)) return "";
+    var list = Array.isArray(ranks) ? ranks : [ranks];
+    var dec = list.map(function (r) { return Math.ceil(r * 10 / LSOA_COUNT_2019); });
+    var lo = Math.min.apply(null, dec), hi = Math.max.apply(null, dec);
+    var words = ["", "one", "two", "three", "four", "five", "six"];
+    var n = words[list.length] || String(list.length);
+    var text;
+    if (list.length === 1) {
+      text = "decile " + lo + " (rank " + list[0].toLocaleString() + " out of " + LSOA_COUNT_2019.toLocaleString() + ").";
+    } else if (lo === hi) {
+      text = "decile " + lo + ". This area was formed from parts of " + n + " 2019 neighbourhoods, all in that decile.";
+    } else {
+      text = "decile " + lo + "–" + hi + ". This area was formed from parts of " + n +
+        " 2019 neighbourhoods, which were in different deciles.";
+    }
+    if (newerPostcode) text += " The postcode itself is newer than the 2019 data.";
+    return text;
+  }
+
   function blanks(pretty, status) { return [pretty, status, "", "", "", "", "", "", ""]; }
 
   var $ = function (id) { return document.getElementById(id); };
@@ -50,7 +77,7 @@
   // ---------- data loading ----------
   function loadLsoas() {
     if (!lsoaPromise) {
-      lsoaPromise = fetch("data/lsoa.json").then(function (r) {
+      lsoaPromise = fetch("data/lsoa.json?v=" + DATA_VERSION).then(function (r) {
         if (!r.ok) throw new Error("Could not load IDACI data (" + r.status + ")");
         return r.json();
       }).then(function (j) { return j.rows; });
@@ -60,7 +87,7 @@
 
   function loadArea(area) {
     if (!areaCache[area]) {
-      areaCache[area] = fetch("data/pc/" + area + ".bin").then(function (r) {
+      areaCache[area] = fetch("data/pc/" + area + ".bin?v=" + DATA_VERSION).then(function (r) {
         if (r.status === 404) return null; // unknown postcode area
         if (!r.ok) throw new Error("Could not load postcode data for " + area + " (" + r.status + ")");
         return r.arrayBuffer().then(parseArea);
@@ -102,7 +129,8 @@
       if (k === target) return {
         lsoa: v.getUint16(dist.offset + mid * 4 + 2, true),
         terminated: !!(key & TERMINATED_BIT),
-        fallback: !!(key & FALLBACK_BIT)
+        fallback: !!(key & FALLBACK_BIT),
+        newerThan2019: !!(key & NEWER_THAN_2019_BIT)
       };
       if (k < target) lo = mid + 1; else hi = mid - 1;
     }
@@ -336,6 +364,15 @@
     compare.innerHTML = "<b></b> in England";
     compare.querySelector("b").textContent = govukWording(l[4]);
     box.appendChild(compare);
+
+    var then = idaci2019Line(l[6], hit.newerThan2019);
+    if (then) {
+      var p2019 = document.createElement("p");
+      p2019.className = "then-2019";
+      p2019.innerHTML = "<b>2019:</b> <span></span>";
+      p2019.querySelector("span").textContent = then;
+      box.appendChild(p2019);
+    }
 
     var bar = document.createElement("div");
     bar.className = "decile-bar";

@@ -28,12 +28,16 @@ Results are built to match the GOV.UK Local Deprivation Explorer
    English postcodes too new to be in the GOV.UK file. These are labelled
    "new postcode, not yet on the GOV.UK explorer".
 3. **File 7** supplies the IDACI score, rank and decile for each LSOA.
+4. **IoD2019 File 7** plus the **ONS LSOA 2011 → 2021 lookup** (`LSOA11_LSOA21_*.csv`)
+   give the 2019 IDACI decile shown on the single-postcode lookup (not in spreadsheet
+   downloads). Most 2021 LSOAs have one 2011 parent; the 101 formed from parts of
+   several show a decile range.
 
 The build checks that GOV.UK's IDACI ranks agree with File 7 and warns if not.
 
 ## Rebuilding the data
 
-Put the three source files above in `Source Data/` (if a pattern matches more
+Put the source files above in `Source Data/` (if a pattern matches more
 than one file, the last alphabetically is used) and run:
 
 ```
@@ -63,6 +67,8 @@ branch, `/docs` folder.
 - English Indices of Deprivation 2025, File 7 (MHCLG)
 - Local Deprivation Explorer postcode data download (MHCLG)
 - ONS Postcode to OA21 to LSOA21 to MSOA21 to LAD lookup (August 2025)
+- English Indices of Deprivation 2019, File 7 (MHCLG)
+- ONS LSOA (2011) to LSOA (2021) to LAD (2022) best fit lookup (v5)
 
 Contains OS data © Crown copyright and database right. Contains Royal Mail data
 © Royal Mail copyright and database right. Contains National Statistics data

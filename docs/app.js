@@ -333,10 +333,8 @@
 
     var compare = document.createElement("p");
     compare.className = "govuk-compare";
-    compare.innerHTML = "<b></b> in England<span></span>";
+    compare.innerHTML = "<b></b> in England";
     compare.querySelector("b").textContent = govukWording(l[4]);
-    compare.querySelector("span").textContent =
-      "The same wording GOV.UK shows on the “Children (0–15)” bar, so you can check it against the Local Deprivation Explorer.";
     box.appendChild(compare);
 
     var bar = document.createElement("div");
@@ -353,6 +351,16 @@
     ends.className = "decile-ends";
     ends.innerHTML = "<span>← More deprived</span><span>Less deprived →</span>";
     box.appendChild(ends);
+
+    var link = document.createElement("p");
+    link.className = "govuk-link";
+    var a = document.createElement("a");
+    a.href = "https://deprivation.communities.gov.uk/about-your-neighbourhood/" + encodeURIComponent(l[0]);
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "See " + l[1] + " on the Local Deprivation Explorer";
+    link.appendChild(a);
+    box.appendChild(link);
 
     if (hit.fallback || hit.terminated) {
       var n = document.createElement("p");

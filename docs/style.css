@@ -198,9 +198,10 @@ input[type="text"]:focus, select:focus { outline: none; }
   font-size: 16px; line-height: 22px;
 }
 .govuk-compare b { color: var(--navy-900); }
-.govuk-compare span { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-2); }
 
-/* Decile scale: SPH palette from most deprived (wine) to least deprived (navy) */
+/* Decile scale: the same colours as the GOV.UK Local Deprivation Explorer,
+   from dark blue (1, most deprived) to light green (10, least deprived).
+   The area's decile is ringed in GOV.UK's pink marker colour. */
 .decile-bar {
   display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px;
   margin: 20px 0 6px; max-width: 520px;
@@ -209,19 +210,22 @@ input[type="text"]:focus, select:focus { outline: none; }
   height: 32px; border-radius: var(--r-sm);
   display: grid; place-items: center;
   font-size: 12px; font-weight: 600; color: #fff;
-  opacity: .28; transition: opacity .15s var(--ease), transform .15s var(--ease);
+  transition: transform .15s var(--ease);
 }
-.decile-bar span:nth-child(1)  { background: var(--wine); }
-.decile-bar span:nth-child(2)  { background: var(--raspberry); }
-.decile-bar span:nth-child(3)  { background: var(--orange); }
-.decile-bar span:nth-child(4)  { background: var(--amber); }
-.decile-bar span:nth-child(5)  { background: var(--gold); color: var(--text); }
-.decile-bar span:nth-child(6)  { background: #a9c3d9; color: var(--text); }
-.decile-bar span:nth-child(7)  { background: #85a0c0; }
-.decile-bar span:nth-child(8)  { background: var(--blue-500); }
-.decile-bar span:nth-child(9)  { background: var(--navy); }
-.decile-bar span:nth-child(10) { background: var(--navy-900); }
-.decile-bar span.on { opacity: 1; transform: scaleY(1.18); box-shadow: var(--shadow-4); }
+.decile-bar span:nth-child(1)  { background: #090c50; }
+.decile-bar span:nth-child(2)  { background: #1b3e70; }
+.decile-bar span:nth-child(3)  { background: #2b658f; }
+.decile-bar span:nth-child(4)  { background: #357ea2; }
+.decile-bar span:nth-child(5)  { background: #4297ad; }
+.decile-bar span:nth-child(6)  { background: #5bb1ae; color: #0b2a3a; }
+.decile-bar span:nth-child(7)  { background: #7abfa8; color: #0b2a3a; }
+.decile-bar span:nth-child(8)  { background: #98cca2; color: #0b2a3a; }
+.decile-bar span:nth-child(9)  { background: #b6d89f; color: #0b2a3a; }
+.decile-bar span:nth-child(10) { background: #d2e49d; color: #0b2a3a; }
+.decile-bar span.on {
+  transform: scaleY(1.18); font-size: 14px;
+  outline: 3px solid #ca357c; outline-offset: 2px; box-shadow: var(--shadow-4);
+}
 .decile-ends { display: flex; justify-content: space-between; max-width: 520px; font-size: 12px; line-height: 16px; color: var(--text-2); }
 
 /* ---------- Upload ---------- */
@@ -309,3 +313,8 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.lede a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.govuk-link { margin: 16px 0 0; font-size: 14px; line-height: 20px; }
+.govuk-link a { color: var(--navy); font-weight: 600; text-underline-offset: 2px; }
+.govuk-link a::after { content: " \2197"; }

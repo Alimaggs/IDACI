@@ -523,4 +523,26 @@
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
   });
   drop.addEventListener("drop", function (e) { handleFile(e.dataTransfer.files[0]); });
+
+  // "Last updated": the newest server date of the page's own files, which the host
+  // sets when a changed file is deployed. Shown in UK time; hidden if unavailable.
+  (function showLastUpdated() {
+    var el = $("last-updated");
+    if (!el || !window.fetch) return;
+    var files = [location.pathname, "app.js", "style.css"];
+    Promise.all(files.map(function (f) {
+      return fetch(f, { method: "HEAD", cache: "no-store" })
+        .then(function (r) { return Date.parse(r.headers.get("Last-Modified")) || 0; })
+        .catch(function () { return 0; });
+    })).then(function (times) {
+      var newest = Math.max.apply(null, times);
+      if (!newest) return;
+      var when = new Date(newest), uk = { timeZone: "Europe/London" };
+      var day = when.toLocaleDateString("en-GB", Object.assign({ day: "numeric", month: "long", year: "numeric" }, uk));
+      var time = when.toLocaleTimeString("en-GB", Object.assign({ hour: "numeric", minute: "2-digit", hour12: true }, uk))
+        .replace(/\s/g, "").toLowerCase();
+      el.textContent = "Last updated " + day + " at " + time;
+      el.hidden = false;
+    });
+  })();
 })();

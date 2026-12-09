@@ -346,12 +346,12 @@
     var stats = document.createElement("div");
     stats.className = "summary";
     [
+      [String(l[5]), "IDACI decile (1 = most deprived 10%)", "stat decile-stat d" + l[5]],
       [(l[3] * 100).toFixed(1) + "%", "of children are in income-deprived families (IDACI score " + l[3].toFixed(3) + ")"],
-      [l[4].toLocaleString(), "IDACI rank out of 33,755 (1 = most deprived)"],
-      [String(l[5]), "IDACI decile (1 = most deprived 10%)"]
+      [l[4].toLocaleString(), "IDACI rank out of 33,755 (1 = most deprived)"]
     ].forEach(function (s) {
       var d = document.createElement("div");
-      d.className = "stat";
+      d.className = s[2] || "stat";
       d.innerHTML = "<b></b><span></span>";
       d.querySelector("b").textContent = s[0];
       d.querySelector("span").textContent = s[1];

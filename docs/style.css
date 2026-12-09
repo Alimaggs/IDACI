@@ -173,8 +173,22 @@ input[type="text"]:focus, select:focus { outline: none; }
 .quick-result .where { font-size: 16px; line-height: 22px; margin: 0 0 16px; }
 .quick-result .where b { color: var(--navy); }
 .quick-result .note { color: var(--text-2); margin: 16px 0 0; }
-.quick-result .summary { grid-template-columns: repeat(3, 1fr); }
+.quick-result .summary { grid-template-columns: 1.15fr 1fr 1fr; align-items: stretch; }
 .quick-result .stat { padding: 12px; }
+/* The decile is what the team needs first: big number on its GOV.UK decile colour */
+.quick-result .decile-stat { border: 0; padding: 12px 16px; color: #fff; box-shadow: var(--shadow-4); }
+.quick-result .decile-stat b { font-size: 48px; line-height: 52px; color: inherit; }
+.quick-result .decile-stat span { color: inherit; font-size: 13px; font-weight: 600; opacity: .95; }
+.decile-stat.d1  { background: #090c50; }
+.decile-stat.d2  { background: #1b3e70; }
+.decile-stat.d3  { background: #2b658f; }
+.decile-stat.d4  { background: #357ea2; }
+.decile-stat.d5  { background: #4297ad; }
+.decile-stat.d6  { background: #5bb1ae; color: #0b2a3a; }
+.decile-stat.d7  { background: #7abfa8; color: #0b2a3a; }
+.decile-stat.d8  { background: #98cca2; color: #0b2a3a; }
+.decile-stat.d9  { background: #b6d89f; color: #0b2a3a; }
+.decile-stat.d10 { background: #d2e49d; color: #0b2a3a; }
 @media (max-width: 380px) { .quick-result .summary { grid-template-columns: 1fr; } }
 
 /* Fluent MessageBar */
